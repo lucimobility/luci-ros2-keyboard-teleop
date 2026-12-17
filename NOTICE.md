@@ -1,8 +1,10 @@
-This project uses code from the following third-party projects, listed here
-with the full text of their respective licenses.
+LUCI Basic Teleop
+Copyright 2025 LUCI Mobility, Inc.
 
-- [ROS2](https://docs.ros.org/) 
-- [Protobuf](https://github.com/protocolbuffers/protobuf/blob/main/LICENSE)
-- [gRPC](https://github.com/grpc/grpc/blob/master/LICENSE)
-- [PCL](https://github.com/PointCloudLibrary/pcl/blob/master/LICENSE.txt)
-- [Stack Overflow](https://stackoverflow.com/questions/983354/how-do-i-wait-for-a-pressed-key) - `read_single_keypress()` function adapted from Stack Overflow (CC BY-SA 4.0)
+This product is licensed under the Apache License, Version 2.0 (see `LICENSE.md`).
+
+This repository includes no third-party source code. It depends on the
+following projects, which are installed separately:
+
+- [ROS 2](https://docs.ros.org/) (`rclpy`, `std_msgs`, `ament` test tools) - Apache License 2.0
+- [luci-ros2-msgs](https://github.com/lucimobility/luci-ros2-msgs) - Apache License 2.0

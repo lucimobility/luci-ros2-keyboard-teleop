@@ -11,62 +11,39 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-#
-# Adapted from https://stackoverflow.com/questions/983354/how-do-i-wait-for-a-pressed-key
 
-import termios
-import fcntl
+
+"""Read one keypress from a terminal without waiting for Enter."""
+
 import os
+import select
 import sys
+import termios
+import tty
+
 
 def read_single_keypress():
-    """Waits for a single keypress on stdin.
+    """Wait for one keypress on stdin and return its characters.
 
-    This is a silly function to call if you need to do it a lot because it has
-    to store stdin's current setup, setup stdin for reading single keystrokes
-    then read the single keystroke then revert stdin back after reading the
-    keystroke.
+    Puts the terminal in raw mode, blocks until a key arrives, then also reads
+    any bytes already waiting so that a key that sends a sequence (an arrow
+    key sends ESC [ A, for example) comes back whole. The terminal settings
+    are always restored, including when a signal handler raises while this
+    waits.
 
-    Returns a tuple of characters of the key that was pressed - on Linux, 
-    pressing keys like up arrow results in a sequence of characters. Returns 
-    ('\x03',) on KeyboardInterrupt which can happen when a signal gets
-    handled.
-
+    Returns a tuple of single-character strings. Ctrl+C arrives as ('\x03',)
+    because raw mode turns off signal generation.
     """
     fd = sys.stdin.fileno()
-    # save old state
-    flags_save = fcntl.fcntl(fd, fcntl.F_GETFL)
-    attrs_save = termios.tcgetattr(fd)
-    # make raw - the way to do this comes from the termios(3) man page.
-    attrs = list(attrs_save)  # copy the stored version to update
-    # iflag
-    attrs[0] &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK
-                  | termios.ISTRIP | termios.INLCR | termios. IGNCR
-                  | termios.ICRNL | termios.IXON)
-    # oflag
-    attrs[1] &= ~termios.OPOST
-    # cflag
-    attrs[2] &= ~(termios.CSIZE | termios. PARENB)
-    attrs[2] |= termios.CS8
-    # lflag
-    attrs[3] &= ~(termios.ECHONL | termios.ECHO | termios.ICANON
-                  | termios.ISIG | termios.IEXTEN)
-    termios.tcsetattr(fd, termios.TCSANOW, attrs)
-    # turn off non-blocking
-    fcntl.fcntl(fd, fcntl.F_SETFL, flags_save & ~os.O_NONBLOCK)
-    # read a single keystroke
-    ret = []
+    saved = termios.tcgetattr(fd)
+    keys = []
     try:
-        ret.append(sys.stdin.read(1))  # returns a single character
-        fcntl.fcntl(fd, fcntl.F_SETFL, flags_save | os.O_NONBLOCK)
-        c = sys.stdin.read(1)  # returns a single character
-        while len(c) > 0:
-            ret.append(c)
-            c = sys.stdin.read(1)
+        tty.setraw(fd)
+        keys.append(os.read(fd, 1).decode(errors='replace'))
+        while select.select([fd], [], [], 0)[0]:
+            keys.append(os.read(fd, 1).decode(errors='replace'))
     except KeyboardInterrupt:
-        ret.append('\x03')
+        keys.append('\x03')
     finally:
-        # restore old state
-        termios.tcsetattr(fd, termios.TCSAFLUSH, attrs_save)
-        fcntl.fcntl(fd, fcntl.F_SETFL, flags_save)
-    return tuple(ret)
+        termios.tcsetattr(fd, termios.TCSAFLUSH, saved)
+    return tuple(keys)
